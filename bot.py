@@ -1,12 +1,13 @@
 import os
 import re
+import asyncio
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pyrogram import Client, filters
 
-API_ID = int(os.environ.get("API_ID"))
-API_HASH = os.environ.get("API_HASH")
-BOT_TOKEN = os.environ.get("BOT_TOKEN")
+API_ID = int(os.environ.get("API_ID", "0").strip())
+API_HASH = os.environ.get("API_HASH", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -19,6 +20,9 @@ def run_web():
     HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
 
 threading.Thread(target=run_web, daemon=True).start()
+
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
 
 app = Client("kuroink_file_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
 
@@ -49,4 +53,5 @@ async def to_doc(client, message):
         caption=f"`{target_name}`"
     )
 
+print("Starting KuroInk File Bot...")
 app.run()
