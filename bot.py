@@ -13,7 +13,7 @@ class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"KuroInk File Bot Active")
+        self.wfile.write(b"KuroInk Turbo File Bot Active")
 
 def run_web():
     port = int(os.environ.get("PORT", 10000))
@@ -24,17 +24,21 @@ threading.Thread(target=run_web, daemon=True).start()
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 
-app = Client("kuroink_file_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
-queue_lock = asyncio.Semaphore(1)
+app = Client(
+    "kuroink_file_bot",
+    api_id=API_ID,
+    api_hash=API_HASH,
+    bot_token=BOT_TOKEN,
+    workers=8
+)
+queue_lock = asyncio.Semaphore(2)
 
 def clean_filename(raw_text, fallback="Episode.mp4"):
     if not raw_text:
         return fallback
     lines = [l.strip() for l in raw_text.strip().splitlines() if l.strip()]
     first_line = lines[0] if lines else "Episode"
-    safe_name = re.sub(r'[\\/*?:"<>|]', '', first_line).strip()
-    if not safe_name:
-        safe_name = "Episode"
+    safe_name = re.sub(r'[\\/*?:"<>|]', '', first_line).strip() or "Episode"
     safe_name = re.sub(r'\.(mkv|mp4|webm|avi)$', '', safe_name, flags=re.IGNORECASE).strip()
 
     q_match = re.search(r'\b(1080p|720p|480p|360p)\b', raw_text, re.IGNORECASE)
@@ -45,22 +49,19 @@ def clean_filename(raw_text, fallback="Episode.mp4"):
 
 @app.on_message(filters.command("start") & filters.private)
 async def start_cmd(client, message):
-    await message.reply_text("⚡ KuroInk Queue File Bot Ready! Bulk videos forward karo.")
+    await message.reply_text("⚡ KuroInk Turbo File Bot Ready! Videos forward karo.")
 
 @app.on_message((filters.video | filters.document) & filters.private)
 async def to_doc(client, message):
-    status = await message.reply_text("🕒 Queue mein add ho gaya...")
     async with queue_lock:
         file_path = None
+        status = await message.reply_text("⚡ Converting...")
         try:
             media = message.video or message.document
             orig_name = getattr(media, "file_name", "") or ""
             target_name = clean_filename(message.caption or orig_name, "Episode.mp4")
 
-            await status.edit_text(f"⏳ Downloading `{target_name}`...")
             file_path = await client.download_media(message, file_name=target_name)
-
-            await status.edit_text(f"📤 Uploading `{target_name}`...")
             await client.send_document(
                 chat_id=message.chat.id,
                 document=file_path,
@@ -75,5 +76,5 @@ async def to_doc(client, message):
             if file_path and os.path.exists(file_path):
                 os.remove(file_path)
 
-print("Starting KuroInk File Bot...")
+print("Starting KuroInk Turbo File Bot...")
 app.run()
