@@ -1,5 +1,6 @@
 import os
 import re
+import gc
 import asyncio
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -13,7 +14,7 @@ class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"KuroInk Turbo File Bot Active")
+        self.wfile.write(b"KuroInk File Bot Active")
 
 def run_web():
     port = int(os.environ.get("PORT", 10000))
@@ -29,9 +30,9 @@ app = Client(
     api_id=API_ID,
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
-    workers=8
+    workers=4
 )
-queue_lock = asyncio.Semaphore(2)
+queue_lock = asyncio.Semaphore(1)
 
 def clean_filename(raw_text, fallback="Episode.mp4"):
     if not raw_text:
@@ -49,18 +50,19 @@ def clean_filename(raw_text, fallback="Episode.mp4"):
 
 @app.on_message(filters.command("start") & filters.private)
 async def start_cmd(client, message):
-    await message.reply_text("⚡ KuroInk Turbo File Bot Ready! Videos forward karo.")
+    await message.reply_text("⚡ KuroInk File Bot Ready! Ek baar mein 10–15 videos forward karo.")
 
 @app.on_message((filters.video | filters.document) & filters.private)
 async def to_doc(client, message):
+    status = await message.reply_text("🕒 Queue mein hai...")
     async with queue_lock:
         file_path = None
-        status = await message.reply_text("⚡ Converting...")
         try:
             media = message.video or message.document
             orig_name = getattr(media, "file_name", "") or ""
             target_name = clean_filename(message.caption or orig_name, "Episode.mp4")
 
+            await status.edit_text(f"⏳ `{target_name}`...")
             file_path = await client.download_media(message, file_name=target_name)
             await client.send_document(
                 chat_id=message.chat.id,
@@ -75,6 +77,7 @@ async def to_doc(client, message):
         finally:
             if file_path and os.path.exists(file_path):
                 os.remove(file_path)
+            gc.collect()
 
-print("Starting KuroInk Turbo File Bot...")
+print("Starting KuroInk Safe Queue Bot...")
 app.run()
