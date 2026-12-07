@@ -43,15 +43,28 @@ async def start_cmd(client, message):
 
 @app.on_message((filters.video | filters.document) & filters.private)
 async def to_doc(client, message):
-    media = message.video or message.document
-    orig_name = getattr(media, "file_name", "") or ""
-    target_name = clean_filename(message.caption or orig_name, "Episode.mkv")
-    await client.send_document(
-        chat_id=message.chat.id,
-        document=media.file_id,
-        file_name=target_name,
-        caption=f"`{target_name}`"
-    )
+    status = await message.reply_text("⏳ Downloading video...")
+    file_path = None
+    try:
+        media = message.video or message.document
+        orig_name = getattr(media, "file_name", "") or ""
+        target_name = clean_filename(message.caption or orig_name, "Episode.mkv")
+        
+        file_path = await client.download_media(message, file_name=target_name)
+        await status.edit_text("📤 Uploading as file...")
+        
+        await client.send_document(
+            chat_id=message.chat.id,
+            document=file_path,
+            file_name=target_name,
+            caption=f"`{target_name}`"
+        )
+        await status.delete()
+    except Exception as e:
+        await status.edit_text(f"❌ Error: `{e}`")
+    finally:
+        if file_path and os.path.exists(file_path):
+            os.remove(file_path)
 
 print("Starting KuroInk File Bot...")
 app.run()
